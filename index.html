@@ -73,14 +73,15 @@ const clock=t=>new Date(t*1000).toLocaleTimeString([],{hour:"numeric",minute:"2-
 let channel=null,player=null,loaded="",bumped="",timer=0,ready=false,drawn=0;const dead=new Set();
 // This viewer's clock. It falls behind the schedule while YouTube shows its own ads, so an episode is never
 // cut into or skipped ahead; the longer break between shows is shortened to catch up again.
-let lag=0,tick=0,at0=null;const MAXLAG=300,view=()=>nowSecs()-lag;
+let lag=0,tick=0,at0=null;const MAXLAG=900,view=()=>nowSecs()-lag;
 function current(){const a=onAir(channel,view());
  if(dead.has(a.slot.id)){const ok=ADS.filter(x=>!dead.has(x[0])),[id,len]=(ok.length?ok:ADS)[a.index%(ok.length||ADS.length)];
   a.slot={...a.slot,name:a.slot.name+(a.slot.ad?"":" (unavailable, showing ads)"),id,start:0};a.wrap=len}return a}
+// Playback can only fall behind by the time since the last check. Right after YouTube's own ad the player can report
+// a wrong time; then hold this viewer's place, and sync() moves the player back to it.
 function follow(state,gap){if(at0.wrap)return;
- if(state===1){const v=player.getVideoData&&player.getVideoData();if(v&&v.video_id&&v.video_id!==at0.id)return;
-  const pos=player.getCurrentTime()-at0.start,behind=view()-at0.begin-LEAD-pos;if(pos>-5&&behind>1)lag+=behind}
- else if(state===-1||state===3||state===5)lag+=Math.min(gap,2);
+ if(state===1){const behind=view()-at0.begin-LEAD-(player.getCurrentTime()-at0.start);if(behind>1)lag+=behind<=gap+2?behind:gap}
+ else if(state!==0)lag+=Math.min(gap,2);
  if(lag>MAXLAG)lag=0}
 function sync(){if($("guide-btn").open&&nowSecs()-drawn>30)drawGuide();
  if(!ready||!channel)return;const now=nowSecs(),gap=now-tick;tick=now;
@@ -97,7 +98,7 @@ function sync(){if($("guide-btn").open&&nowSecs()-drawn>30)drawGuide();
  if(timer)return;
  if(key!==loaded||(state===0&&a.slot.len-a.offset>15)){loaded=key;at0={channel,index:a.index,id:a.slot.id,start:a.slot.start,begin:view()-a.offset,wrap:a.wrap};
   player.loadVideoById({videoId:a.slot.id,startSeconds:at})}
- else if(state===1&&Math.abs(player.getCurrentTime()-at)>15)player.seekTo(at,true)}
+ else if(state===1&&Math.abs(player.getCurrentTime()-at)>5)player.seekTo(at,true)}
 // A short slide between programmes. The video is paused behind it and loads when it ends.
 function bump(small,big){const o=$("off");$("small").textContent=small;$("big").textContent=big;player.pauseVideo();
  o.hidden=false;o.className="";void o.offsetWidth;o.className="go";

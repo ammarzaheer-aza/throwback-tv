@@ -19,13 +19,13 @@ for(const [id,a,b] of CLIPS){const v=ADS.find(x=>x[0]===id);if(!v||a<0||b>v[1]||
 console.log(k,'mid-episode ads',mids,'bad parts',badParts);fail+=bad+badGuide+badParts;console.log(k,(tot/3600).toFixed(1)+'h loop','bad',bad,'bad guide',badGuide)}
 process.exitCode=fail?1:0`);
 
-// Watch each channel for a full loop with YouTube adding its own ads: every part must start at its first second and play out.
+// Watch each channel for a full loop with YouTube adding its own ads (after which the player briefly reports a wrong time): every part must start at its first second and play out.
 {const run=js+`;let T=(EPOCH+86400*200)*1000,q=[],V=null,loads=[];Date.now=()=>T;global.setTimeout=(f,m)=>{const o={f,at:T+m};q.push(o);return o};global.clearTimeout=o=>{q=q.filter(x=>x!==o)};
-let seed=7;const rnd=()=>(seed=seed*16807%2147483647)/2147483647;let seeks=0;
-onYouTubeIframeAPIReady();Object.assign(player,{loadVideoById(x){if(V)loads.push(V);V={id:x.videoId,from:x.startSeconds,pos:x.startSeconds,wait:1+(rnd()<.4?rnd()*35:0)}},getPlayerState:()=>!V?-1:V.wait>0?-1:1,getCurrentTime:()=>V?V.pos:0,getVideoData:()=>({video_id:V?V.id:''}),pauseVideo(){if(V)V.stop=1},seekTo(){seeks++}});
+let seed=7;guide=()=>[{},{start:0,name:''}];const rnd=()=>(seed=seed*16807%2147483647)/2147483647;let seeks=0;
+onYouTubeIframeAPIReady();Object.assign(player,{loadVideoById(x){if(V)loads.push(V);V={id:x.videoId,from:x.startSeconds,pos:x.startSeconds,wait:1+(rnd()<.4?rnd()*110:0),glitch:2}},getPlayerState:()=>!V?-1:V.wait>0?-1:1,getCurrentTime:()=>!V?0:V.glitch>0?1.3:V.pos,getVideoData:()=>({video_id:V?V.id:''}),pauseVideo(){if(V)V.stop=1},seekTo(x){if(Math.abs(x-V.pos)>2)seeks++;V.pos=x}});
 player.o.events.onReady();let bad=0,maxLag=0;
 for(const k of['live','toon']){V=null;loads=[];tune(k);const slots=build(k),total=slots.reduce((a,x)=>a+x.len,0);
-for(let e=0;e<total+3600;e+=.5){T+=500;q.filter(x=>x.at<=T).forEach(x=>{q=q.filter(y=>y!==x);x.f()});if(V&&!V.stop){if(V.wait>0)V.wait-=.5;else V.pos+=.5}sync();maxLag=Math.max(maxLag,lag)}
+for(let e=0;e<total+3600;e+=.5){T+=500;q.filter(x=>x.at<=T).forEach(x=>{q=q.filter(y=>y!==x);x.f()});if(V&&!V.stop){if(V.wait>0)V.wait-=.5;else{V.pos+=.5;V.glitch--}}sync();maxLag=Math.max(maxLag,lag)}
 loads.slice(1).forEach(v=>{const s=slots.find(x=>x.id===v.id&&x.start===v.from&&!(x.ad&&!x.mid));if(s){if(v.pos<s.start+s.len-LEAD-2)bad++}else if(!slots.some(x=>x.ad&&!x.mid&&x.id===v.id))bad++});
 console.log(k,'watched through',loads.length,'clips, not from the start or cut short:',bad)}
 console.log('forced jumps',seeks,'| furthest behind',Math.round(maxLag)+'s');if(bad||seeks)process.exitCode=1`;(0,eval)('{'+run+'}')}
